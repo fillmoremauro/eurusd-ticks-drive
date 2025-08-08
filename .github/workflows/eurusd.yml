@@ -1,0 +1,46 @@
+name: EURUSD ticks → Drive
+
+on:
+  schedule:
+    - cron: "15 0 * * *"   # 00:15 UTC, processes 'yesterday' complete
+  workflow_dispatch:
+    inputs:
+      start_date:
+        description: "YYYY-MM-DD (UTC)"
+        required: true
+      end_date:
+        description: "YYYY-MM-DD (UTC)"
+        required: true
+
+jobs:
+  daily:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt
+      - name: Run yesterday (UTC)
+        run: python run_daily.py
+        env:
+          GDRIVE_SERVICE_ACCOUNT: ${{ secrets.GDRIVE_SERVICE_ACCOUNT }}
+          DRIVE_FOLDER_ID: ${{ secrets.DRIVE_FOLDER_ID }}
+          PAIR: ${{ secrets.PAIR }}
+
+  backfill:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt
+      - name: Run backfill
+        run: python run_backfill.py "${{ github.event.inputs.start_date }}" "${{ github.event.inputs.end_date }}"
+        env:
+          GDRIVE_SERVICE_ACCOUNT: ${{ secrets.GDRIVE_SERVICE_ACCOUNT }}
+          DRIVE_FOLDER_ID: ${{ secrets.DRIVE_FOLDER_ID }}
+          PAIR: ${{ secrets.PAIR }}
